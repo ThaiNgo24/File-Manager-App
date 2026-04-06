@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hệ Thống Quản Lý Hồ Sơ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <style>
+      .transition-all {
+        transition: all 0.2s ease-in-out;
+      }
+      .row-selected {
+        background-color: #eff6ff !important;
+      }
+    </style>
+  </head>
+  <body class="bg-[#f8f9fa] text-gray-800 min-h-screen">
+    <nav
+      class="bg-white border-b border-gray-200 px-6 py-3 flex justify-between items-center sticky top-0 z-40 shadow-sm"
+    >
+      <div class="flex items-center gap-3">
+        <div
+          class="bg-blue-600 p-2 rounded-lg text-white flex items-center justify-center"
+        >
+          <i class="fas fa-folder-open text-lg"></i>
+        </div>
+        <span class="text-xl font-bold tracking-tight text-gray-900"
+          >Quản Lý Hồ Sơ</span
+        >
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div
+          class="flex items-center bg-gray-100 rounded-lg p-1 border border-transparent focus-within:border-blue-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100 transition-all"
+        >
+          <div class="relative flex items-center">
+            <button
+              id="btnSearch"
+              class="absolute left-3 text-gray-400 hover:text-blue-600 transition-colors z-10 p-1"
+            >
+              <i class="fas fa-search"></i>
+            </button>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Tìm kiếm (Ấn Enter)..."
+              class="w-64 pl-10 pr-8 py-1.5 bg-transparent outline-none text-sm"
+            />
+            <button
+              id="btnClearSearch"
+              class="absolute right-2 text-gray-400 hover:text-red-500 hidden transition-colors z-10 p-1"
+            >
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="h-6 w-px bg-gray-300 mx-2"></div>
+          <select
+            id="sortSelect"
+            onchange="executeSearch()"
+            class="bg-transparent text-sm text-gray-600 outline-none cursor-pointer pr-2 border-none focus:ring-0"
+          >
+            <option value="newest">Mới nhất</option>
+            <option value="oldest">Cũ nhất</option>
+            <option value="name_asc">Tên (A-Z)</option>
+            <option value="name_desc">Tên (Z-A)</option>
+          </select>
+        </div>
+
+        <button
+          onclick="openModal('uploadModal')"
+          class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm flex items-center gap-2"
+        >
+          <i class="fas fa-plus"></i> Thêm Hồ Sơ
+        </button>
+      </div>
+    </nav>
+
+    <div class="max-w-[1400px] mx-auto p-6">
+      <div
+        id="actionBar"
+        class="mb-4 flex justify-between items-center opacity-0 pointer-events-none transition-all h-10"
+      >
+        <div
+          class="text-blue-700 bg-blue-50 px-4 py-1.5 rounded-lg font-medium text-sm border border-blue-100"
+        >
+          Đã chọn: <span id="selectedCount">0</span> dòng
+        </div>
+        <div class="flex gap-2">
+          <button
+            onclick="clearSelection()"
+            class="text-gray-500 hover:text-gray-700 font-medium px-3 py-1.5 text-sm"
+          >
+            Bỏ chọn
+          </button>
+          <button
+            onclick="deleteSelected()"
+            class="bg-red-500 hover:bg-red-600 text-white px-4 py-1.5 rounded-lg shadow-sm font-medium text-sm flex items-center gap-2"
+          >
+            <i class="fas fa-trash-alt"></i> Xóa dữ liệu chọn
+          </button>
+        </div>
+      </div>
+
+      <div
+        class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
+      >
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr
+                class="bg-gray-50 border-b border-gray-200 text-sm text-gray-600 uppercase tracking-wider"
+              >
+                <th class="p-4 w-12 text-center">
+                  <input
+                    type="checkbox"
+                    id="selectAllCheckbox"
+                    onclick="toggleSelectAll(this)"
+                    class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
+                  />
+                </th>
+                <th class="p-4 font-semibold w-16 text-center">Loại</th>
+                <th class="p-4 font-semibold">Tên hồ sơ</th>
+                <th class="p-4 font-semibold w-48">Mã hồ sơ</th>
+                <th class="p-4 font-semibold w-32">Định dạng</th>
+                <th class="p-4 font-semibold text-right w-48">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody
+              id="fileTableBody"
+              class="divide-y divide-gray-100 text-sm"
+            ></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="hidden p-10 text-center text-gray-500">
+          <i class="fas fa-folder-open text-4xl text-gray-300 mb-3 block"></i>
+          <p>Không có dữ liệu hiển thị.</p>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="uploadModal"
+      class="fixed inset-0 bg-gray-900/40 hidden flex justify-center items-center z-50"
+    >
+      <div
+        class="bg-white rounded-xl shadow-lg w-[500px] flex flex-col max-h-[85vh]"
+      >
+        <div
+          class="p-5 border-b flex justify-between items-center bg-gray-50 rounded-t-xl"
+        >
+          <h2 class="text-lg font-bold text-gray-800">Thêm hồ sơ mới</h2>
+          <button
+            onclick="closeModal('uploadModal')"
+            class="text-gray-400 hover:text-gray-600"
+          >
+            <i class="fas fa-times text-lg"></i>
+          </button>
+        </div>
+        <div class="p-5 overflow-y-auto flex-1">
+          <div class="mb-4">
+            <label class="block text-sm font-semibold text-gray-700 mb-1"
+              >Mã hồ sơ chung</label
+            >
+            <input
+              type="text"
+              id="docCodeInput"
+              class="w-full border border-gray-300 p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </div>
+          <div class="mb-4">
+            <label class="block text-sm font-semibold text-gray-700 mb-1"
+              >Tệp đính kèm (Tối đa 16MB)</label
+            >
+            <input
+              type="file"
+              id="fileInput"
+              multiple
+              accept=".txt,.pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"
+              class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-gray-200 rounded-lg p-1.5"
+            />
+          </div>
+          <div
+            id="renameContainer"
+            class="hidden mt-2 bg-gray-50 p-4 rounded-lg border border-gray-200"
+          >
+            <h3 class="text-sm font-semibold text-gray-700 mb-3">
+              Tùy chỉnh tên file
+            </h3>
+            <div id="renameList" class="space-y-3"></div>
+          </div>
+        </div>
+        <div
+          class="p-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-xl"
+        >
+          <button
+            onclick="closeModal('uploadModal')"
+            class="px-5 py-2 font-medium text-gray-600 hover:bg-gray-200 rounded-lg"
+          >
+            Hủy
+          </button>
+          <button
+            id="btnUpload"
+            onclick="uploadFiles()"
+            class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-semibold shadow-sm min-w-[100px]"
+          >
+            Tải lên
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      id="editModal"
+      class="fixed inset-0 bg-gray-900/40 hidden flex justify-center items-center z-50"
+    >
+      <div class="bg-white rounded-xl shadow-lg w-[400px]">
+        <div
+          class="p-5 border-b flex justify-between items-center bg-gray-50 rounded-t-xl"
+        >
+          <h2 class="text-lg font-bold text-gray-800">Cập nhật thông tin</h2>
+          <button
+            onclick="closeModal('editModal')"
+            class="text-gray-400 hover:text-gray-600"
+          >
+            <i class="fas fa-times text-lg"></i>
+          </button>
+        </div>
+        <div class="p-5">
+          <input type="hidden" id="editFileId" />
+          <div class="mb-4">
+            <label class="block text-sm font-semibold text-gray-700 mb-1"
+              >Tên file</label
+            >
+            <input
+              type="text"
+              id="editFileName"
+              class="w-full border border-gray-300 p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1"
+              >Mã hồ sơ</label
+            >
+            <input
+              type="text"
+              id="editFileCode"
+              class="w-full border border-gray-300 p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </div>
+        </div>
+        <div
+          class="p-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-xl"
+        >
+          <button
+            onclick="closeModal('editModal')"
+            class="px-5 py-2 font-medium text-gray-600 hover:bg-gray-200 rounded-lg"
+          >
+            Hủy
+          </button>
+          <button
+            onclick="saveEdit()"
+            class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg font-semibold shadow-sm"
+          >
+            Lưu
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <input
+      type="file"
+      id="updateFileInput"
+      accept=".txt,.pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"
+      class="hidden"
+      onchange="processUpdate(this)"
+    />
+
+    <script>
+      // Bộ lọc chống XSS
+      function escapeHTML(str) {
+        if (!str) return "";
+        return str.toString().replace(
+          /[&<>'"]/g,
+          (tag) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              "'": "&#39;",
+              '"': "&quot;",
+            })[tag] || tag,
+        );
+      }
+
+      let selectedIds = new Set();
+      let currentFilesForUpload = [];
+      let targetUpdateId = null;
+
+      const searchInput = document.getElementById("searchInput");
+      const sortSelect = document.getElementById("sortSelect");
+      const btnSearch = document.getElementById("btnSearch");
+      const btnClearSearch = document.getElementById("btnClearSearch");
+
+      document.addEventListener("DOMContentLoaded", () => loadFiles());
+
+      function executeSearch() {
+        const query = searchInput.value.trim();
+        const sortBy = sortSelect.value;
+        loadFiles(query, sortBy);
+        btnClearSearch.classList.toggle("hidden", query === "");
+      }
+
+      searchInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          executeSearch();
+        }
+      });
+      btnSearch.addEventListener("click", executeSearch);
+      searchInput.addEventListener("input", (e) => {
+        if (e.target.value.trim() === "") {
+          btnClearSearch.classList.add("hidden");
+          executeSearch();
+        } else {
+          btnClearSearch.classList.remove("hidden");
+        }
+      });
+      btnClearSearch.addEventListener("click", () => {
+        searchInput.value = "";
+        btnClearSearch.classList.add("hidden");
+        executeSearch();
+        searchInput.focus();
+      });
+
+      document
+        .getElementById("fileInput")
+        .addEventListener("change", function () {
+          currentFilesForUpload = Array.from(this.files);
+          const renameContainer = document.getElementById("renameContainer");
+          const renameList = document.getElementById("renameList");
+          renameList.innerHTML = "";
+          if (currentFilesForUpload.length > 0) {
+            renameContainer.classList.remove("hidden");
+            currentFilesForUpload.forEach((file, index) => {
+              const div = document.createElement("div");
+              div.innerHTML = `
+                        <label class="text-xs text-gray-500 truncate block mb-1">Gốc: ${escapeHTML(file.name)}</label>
+                        <input type="text" id="custom_name_${index}" placeholder="Tên mới (tùy chọn)" class="w-full border border-gray-300 rounded p-2 text-sm focus:border-blue-500 focus:outline-none">
+                    `;
+              renameList.appendChild(div);
+            });
+          } else {
+            renameContainer.classList.add("hidden");
+          }
+        });
+
+      function openModal(modalId) {
+        document.getElementById(modalId).classList.remove("hidden");
+      }
+
+      function closeModal(modalId) {
+        document.getElementById(modalId).classList.add("hidden");
+        if (modalId === "uploadModal") {
+          document.getElementById("fileInput").value = "";
+          document.getElementById("docCodeInput").value = "";
+          document.getElementById("renameContainer").classList.add("hidden");
+          currentFilesForUpload = [];
+        }
+      }
+
+      async function loadFiles(query = "", sort = "newest") {
+        const res = await fetch(
+          `/api/files?q=${encodeURIComponent(query)}&sort=${sort}`,
+        );
+        const files = await res.json();
+        const tbody = document.getElementById("fileTableBody");
+        const emptyState = document.getElementById("emptyState");
+
+        tbody.innerHTML = "";
+        document.getElementById("selectAllCheckbox").checked = false;
+
+        if (files.length === 0) {
+          emptyState.classList.remove("hidden");
+        } else {
+          emptyState.classList.add("hidden");
+          files.forEach((file) => {
+            const isExcel = file.file_ext.includes("xls");
+            const iconColor = isExcel ? "text-green-600" : "text-blue-500";
+            const iconClass = isExcel ? "fa-file-excel" : "fa-file-alt";
+            const isSelected = selectedIds.has(file.id);
+
+            const safeName = escapeHTML(file.custom_name);
+            const safeCode = escapeHTML(file.doc_code);
+            const safeExt = escapeHTML(file.file_ext)
+              .replace(".", "")
+              .toUpperCase();
+            const escapedNameForJS = safeName.replace(/'/g, "\\'");
+            const escapedCodeForJS = safeCode.replace(/'/g, "\\'");
+
+            const tr = document.createElement("tr");
+            tr.className = `hover:bg-gray-50 transition-colors group cursor-pointer ${isSelected ? "row-selected" : ""}`;
+
+            tr.innerHTML = `
+                        <td class="p-4 text-center border-l-4 ${isExcel ? "border-green-500" : "border-transparent"}">
+                            <input type="checkbox" value="${escapeHTML(file.id)}" class="row-checkbox w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer" ${isSelected ? "checked" : ""}>
+                        </td>
+                        <td class="p-4 text-center">
+                            <i class="fas ${iconClass} ${iconColor} text-xl"></i>
+                        </td>
+                        <td class="p-4 font-medium text-gray-800 break-words max-w-xs" title="${safeName}">
+                            ${safeName}
+                        </td>
+                        <td class="p-4">
+                            <span class="bg-gray-100 text-gray-600 px-2.5 py-1 rounded-md text-xs font-semibold">${safeCode}</span>
+                        </td>
+                        <td class="p-4 text-gray-500 font-medium text-xs uppercase">
+                            ${safeExt}
+                        </td>
+                        <td class="p-4 text-right">
+                            <div class="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <a href="/download/${escapeHTML(file.id)}" target="_blank" class="w-8 h-8 rounded bg-blue-50 text-blue-600 flex items-center justify-center hover:bg-blue-600 hover:text-white transition-colors" title="Tải xuống">
+                                    <i class="fas fa-download text-sm"></i>
+                                </a>
+                                <button onclick="triggerUpdate('${escapeHTML(file.id)}')" class="w-8 h-8 rounded bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-blue-600 hover:text-white transition-colors" title="Cập nhật file">
+                                    <i class="fas fa-upload text-sm"></i>
+                                </button>
+                                <button onclick="openEditModal('${escapeHTML(file.id)}', '${escapedNameForJS}', '${escapedCodeForJS}')" class="w-8 h-8 rounded bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-green-600 hover:text-white transition-colors" title="Sửa thông tin">
+                                    <i class="fas fa-pen text-sm"></i>
+                                </button>
+                                <button onclick="deleteSingle('${escapeHTML(file.id)}')" class="w-8 h-8 rounded bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-red-600 hover:text-white transition-colors" title="Xóa">
+                                    <i class="fas fa-trash-alt text-sm"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+
+            const checkbox = tr.querySelector(".row-checkbox");
+            checkbox.addEventListener("click", (e) => {
+              e.stopPropagation();
+              handleRowSelection(file.id, tr, checkbox.checked);
+            });
+
+            tr.addEventListener("click", (e) => {
+              if (
+                !e.target.closest("button") &&
+                !e.target.closest("a") &&
+                e.target.type !== "checkbox"
+              ) {
+                checkbox.checked = !checkbox.checked;
+                handleRowSelection(file.id, tr, checkbox.checked);
+              }
+            });
+
+            tbody.appendChild(tr);
+          });
+        }
+        updateActionBar();
+      }
+
+      function handleRowSelection(id, tr, isChecked) {
+        if (isChecked) {
+          selectedIds.add(id);
+          tr.classList.add("row-selected");
+        } else {
+          selectedIds.delete(id);
+          tr.classList.remove("row-selected");
+          document.getElementById("selectAllCheckbox").checked = false;
+        }
+        updateActionBar();
+      }
+
+      function toggleSelectAll(masterCheckbox) {
+        const isChecked = masterCheckbox.checked;
+        document.querySelectorAll(".row-checkbox").forEach((cb) => {
+          cb.checked = isChecked;
+          const tr = cb.closest("tr");
+          handleRowSelection(cb.value, tr, isChecked);
+        });
+      }
+
+      function updateActionBar() {
+        const bar = document.getElementById("actionBar");
+        if (selectedIds.size > 0) {
+          bar.classList.replace("opacity-0", "opacity-100");
+          bar.classList.replace("pointer-events-none", "pointer-events-auto");
+          document.getElementById("selectedCount").innerText = selectedIds.size;
+        } else {
+          bar.classList.replace("opacity-100", "opacity-0");
+          bar.classList.replace("pointer-events-auto", "pointer-events-none");
+        }
+      }
+
+      function clearSelection() {
+        selectedIds.clear();
+        document
+          .querySelectorAll(".row-checkbox")
+          .forEach((cb) => (cb.checked = false));
+        document
+          .querySelectorAll(".row-selected")
+          .forEach((tr) => tr.classList.remove("row-selected"));
+        document.getElementById("selectAllCheckbox").checked = false;
+        updateActionBar();
+      }
+
+      function openEditModal(id, currentName, currentCode) {
+        document.getElementById("editFileId").value = id;
+        document.getElementById("editFileName").value = currentName;
+        document.getElementById("editFileCode").value = currentCode;
+        openModal("editModal");
+      }
+
+      async function saveEdit() {
+        const id = document.getElementById("editFileId").value;
+        const newName = document.getElementById("editFileName").value;
+        const newCode = document.getElementById("editFileCode").value;
+        if (!newName.trim()) return alert("Tên file không được để trống!");
+        await fetch(`/api/edit/${id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ custom_name: newName, doc_code: newCode }),
+        });
+        closeModal("editModal");
+        executeSearch();
+      }
+
+      function triggerUpdate(id) {
+        targetUpdateId = id;
+        document.getElementById("updateFileInput").value = "";
+        document.getElementById("updateFileInput").click();
+      }
+
+      async function processUpdate(input) {
+        if (!input.files[0] || !targetUpdateId) return;
+        const formData = new FormData();
+        formData.append("file", input.files[0]);
+        const res = await fetch(`/api/update/${targetUpdateId}`, {
+          method: "POST",
+          body: formData,
+        });
+
+        if (res.ok) {
+          executeSearch();
+        } else {
+          const data = await res.json();
+          alert(data.error || "Có lỗi xảy ra.");
+        }
+        targetUpdateId = null;
+      }
+
+      async function uploadFiles() {
+        if (currentFilesForUpload.length === 0)
+          return alert("Vui lòng chọn file.");
+        const formData = new FormData();
+        formData.append(
+          "doc_code",
+          document.getElementById("docCodeInput").value,
+        );
+        currentFilesForUpload.forEach((file, index) => {
+          formData.append("files[]", file);
+          const customNameInput = document.getElementById(
+            `custom_name_${index}`,
+          );
+          formData.append(
+            `custom_name_${index}`,
+            customNameInput ? customNameInput.value : "",
+          );
+        });
+        const btn = document.getElementById("btnUpload");
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        btn.disabled = true;
+
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          body: formData,
+        });
+        if (!res.ok) {
+          alert(
+            "Tải lên thất bại. Vui lòng kiểm tra định dạng hoặc dung lượng file (Tối đa 16MB).",
+          );
+        }
+
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+        closeModal("uploadModal");
+        executeSearch();
+      }
+
+      async function deleteSelected() {
+        if (!confirm(`Xóa ${selectedIds.size} dữ liệu đã chọn?`)) return;
+        await fetch("/api/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: Array.from(selectedIds) }),
+        });
+        executeSearch();
+      }
+
+      async function deleteSingle(id) {
+        if (!confirm("Bạn có chắc muốn xóa hồ sơ này?")) return;
+        await fetch("/api/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: [id] }),
+        });
+        executeSearch();
+      }
+    </script>
+  </body>
+</html>
